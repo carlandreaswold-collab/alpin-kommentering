@@ -690,6 +690,7 @@ function listbar(){
   const L=activeList();
   return `<div class="listbar"><b>Startliste:</b>
     <select id="lsel">${opt('ark','Arket (sesongstart)')}${mine.map(([k,l])=>opt(k,l.label)).join('')}</select>
+    <button id="oark" title="Velg hele PDF-pakken (analyse-arket) fra FIS etter et renn. Leser resultatet og oppdaterer resultater, formkurve, pall og cupstilling uten Claude. Merkes «foreløpig» til FIS-data er hentet.">📄 Oppdater fra analyse-ark</button>
     <button id="limp">📋 Lim inn startliste</button>
     <button id="lfoto" title="Velg bilde av startlisten">📷 Bilde av startliste</button>
     ${L?`<button id="ldel" title="Slett denne innlimte listen">Slett listen</button><span class="note">${L.e.length} på listen</span>`:''}
@@ -1142,8 +1143,8 @@ app.addEventListener('click',e=>{
   const cdb=e.target.closest('[data-cd]'); if(cdb){S.cd=cdb.dataset.cd;render();return}
   const sc=e.target.closest('[data-sc]'); if(sc){S.scope=sc.dataset.sc;render();return}
   if(e.target.id==='ppick'){ document.getElementById('pfile').click(); return; }
-  if(e.target.id==='pphoto'||e.target.id==='lfoto'){   // egen filvelger som viser bilder og PDF (ikke sikkerhetskopi-filtreringen)
-    const f=document.createElement('input'); f.type='file'; f.accept=(e.target.id==='lfoto')?'image/*':'image/*,application/pdf,.pdf'; f.multiple=true;
+  if(e.target.id==='pphoto'||e.target.id==='lfoto'||e.target.id==='oark'){   // egen filvelger som viser bilder og PDF (ikke sikkerhetskopi-filtreringen)
+    const f=document.createElement('input'); f.type='file'; f.accept=(e.target.id==='lfoto')?'image/*':(e.target.id==='oark')?'application/pdf,.pdf':'image/*,application/pdf,.pdf'; f.multiple=true;
     f.onchange=()=>{ const fs=[...f.files]; if(fs.length) importFiles(fs); };
     f.click(); return;
   }
