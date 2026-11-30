@@ -103,7 +103,7 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--panel2)}
 .fis .bad{color:var(--red)}.fis .goodt{color:#66d98a}
 .imp .row3{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
 .imptab{max-height:300px;overflow:auto;margin:6px 0}.imptab tr.ny td{color:var(--gul)}
-.listbar .sp{flex:1}.pill{background:rgba(255,213,79,.15);color:var(--gul);border:1px solid #6b5a1d;border-radius:20px;padding:3px 10px;font-size:13px}
+.impbar{margin:18px 0 10px;padding-top:12px;border-top:1px solid var(--line)}.listbar .sp{flex:1}.pill{background:rgba(255,213,79,.15);color:var(--gul);border:1px solid #6b5a1d;border-radius:20px;padding:3px 10px;font-size:13px}
 .aktiv{margin:-4px 0 10px;color:var(--mut)}.aktiv b{color:var(--gul)}
 .imp .err{background:rgba(255,107,107,.14);border-left:3px solid var(--red);padding:6px 10px;margin:6px 0}
 .imp .force{display:block;margin:8px 0}
@@ -123,7 +123,7 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--panel2)}
   <datalist id="dl"></datalist>
 </header>
 <main id="app"></main>
-<script src="data.js?v=20261129144507"></script>
+<script src="data.js?v=20261130120028"></script>
 <script>
 const D = window.ALPIN_DATA;
 /* Resultater lest fra FIS-PDF (foreløpige, lagret i nettleseren). Legges inn blant rennene, men aldri oppå et renn som FIS-dataene allerede har. */
@@ -199,7 +199,7 @@ function parseStartList(text){
   info.sex = /\b(Women|Ladies)/i.test(t)?'K':/\bMen'?s\b/i.test(t)?'M':null;   // «Women's» inneholder «men's»: kvinner testes først
   info.disc = /Giant Slalom/i.test(t)?'GS':/Slalom/i.test(t)?'SL':/Super.?G|Downhill|Combined/i.test(t)?'FART':null;
   const r=t.match(/START LIST RUN (\d)/i)||t.match(/RUN (\d)/i); info.run=r?+r[1]:null;
-  const pl=t.match(/^\s*(.+?) \(([A-Z]{3})\)\s*$/m); info.place=pl?pl[1].split(/\s{3,}/).pop().replace(/^AUDI.*$/,'').trim():'';   // OCR kan gi «logo-tekst    Sölden»: ta siste del
+  const pl=t.match(/^\s*(.+?) \(([A-Z]{3})\)\s*$/m); info.place=pl?pl[1].split(/\s{3,}/).pop().replace(/^AUDI.*$/,'').replace(/, [A-Z]{2}$/,'').trim():'';   // OCR kan gi «logo-tekst    Sölden»: ta siste del
   const dt=t.match(/\b(?:MON|TUE|WED|THU|FRI|SAT|SUN) (\d{1,2}) ([A-Z]{3}) (\d{4})/); info.date=dt?`${dt[1]}. ${dt[2].toLowerCase()}`:'';
   const nc=t.match(/Number of Competitors: (\d+)/i); info.expected=nc?+nc[1]:null;
   return {entries, bad, info};
@@ -231,7 +231,7 @@ function parseResults(text){
     if(!R.info.date && /\b(Women'?s|Ladies|Men'?s)\b/i.test(l)){   // raceddato står på rennlinjen («1st Women's Slalom SAT 14 NOV 2026»), ikke på «Generation date»
       const dt=l.match(/\b(?:MON|TUE|WED|THU|FRI|SAT|SUN) (\d{1,2}) ([A-Z]{3}) (\d{4})\b/); if(dt&&_MON[dt[2]]) R.info.date=`${dt[3]}-${String(_MON[dt[2]]).padStart(2,'0')}-${String(+dt[1]).padStart(2,'0')}`;
     }
-    if(!R.info.place && (m=l.match(/^(?:AUDI )?(?!FIS)([A-Za-zÀ-ÿ'’. -]+?) \(([A-Z]{3})\)$/)) && !/WORLD CUP/.test(l)){ R.info.place=m[1].trim(); R.info.nat=m[2]; }
+    if(!R.info.place && (m=l.match(/^(?:AUDI )?(?!FIS)([A-Za-zÀ-ÿ'’. -]+?)(?:, [A-Z]{2})? \(([A-Z]{3})\)$/)) && !/WORLD CUP/.test(l)){ R.info.place=m[1].trim(); R.info.nat=m[2]; }
     if(/FIS SKI WORLD CUP/i.test(l)) R.info.cat='WC'; else if(/OLYMPIC|WORLD (?:SKI )?CHAMPIONSHIPS/i.test(l) && !R.info.cat) R.info.cat='OTHER';
     if(R.info.expected==null && (m=l.match(/Number of Competitors: (\d+)/i))) R.info.expected=+m[1];   // første forekomst (senere lister har andre tall)
     if((m=l.match(/Course Name (.+)$/))) R.tech.course=m[1].trim();
@@ -690,16 +690,21 @@ function listbar(){
   const L=activeList();
   return `<div class="listbar"><b>Startliste:</b>
     <select id="lsel">${opt('ark','Arket (sesongstart)')}${mine.map(([k,l])=>opt(k,l.label)).join('')}</select>
-    <button id="oark" title="Velg hele PDF-pakken (analyse-arket) fra FIS etter et renn. Leser resultatet og oppdaterer resultater, formkurve, pall og cupstilling uten Claude. Merkes «foreløpig» til FIS-data er hentet.">📄 Oppdater fra analyse-ark</button>
-    <button id="limp">📋 Lim inn startliste</button>
-    <button id="lfoto" title="Velg bilde av startlisten">📷 Bilde av startliste</button>
     ${L?`<button id="ldel" title="Slett denne innlimte listen">Slett listen</button><span class="note">${L.e.length} på listen</span>`:''}
     <span class="sp"></span>
     ${notBackedUp()?'<span class="pill" title="Listene og notatene ligger bare i denne nettleseren">⚠ Ikke sikkerhetskopiert</span>':''}
     <button id="bsave" title="Laster ned lister og notater som fil">💾 Lagre sikkerhetskopi</button>
     <button id="brest" title="Henter tilbake lister og notater fra en tidligere lagret sikkerhetskopi (.json). Ikke for startlister eller bilder.">📂 Hent sikkerhetskopi</button>
     <input type="file" id="bfile" accept=".json,application/json" hidden>
-  </div>${L&&cur!=='ark'?`<div class="aktiv">Aktiv liste: <b>${esc(L.label)}</b></div>`:''}${IMP&&IMP.open?impPanel():''}`;
+  </div>${L&&cur!=='ark'?`<div class="aktiv">Aktiv liste: <b>${esc(L.label)}</b></div>`:''}`;
+}
+// Import-knappene brukes sjelden: de ligger nederst, under kortet, så de ikke tar plass mens man kommenterer
+function impbar(){
+  return `<div class="listbar impbar" id="impbox"><b>Ny startliste / nytt resultat:</b>
+    <button id="oark" title="Velg hele PDF-pakken (analyse-arket) fra FIS etter et renn. Leser resultatet og oppdaterer resultater, formkurve, pall og cupstilling uten Claude. Merkes «foreløpig» til FIS-data er hentet.">📄 Oppdater fra analyse-ark</button>
+    <button id="limp">📋 Lim inn startliste</button>
+    <button id="lfoto" title="Velg bilde av startlisten">📷 Bilde av startliste</button>
+  </div>${IMP&&IMP.open?impPanel():''}`;
 }
 function impChecks(){ return checkImport(IMP.res, IMP.sex, IMP.disc, IMP.run, LISTS, !!IMP.ocr); }
 function impPanel(){
@@ -1011,7 +1016,7 @@ function kort(){
     </div>
     <div class="upnext">Neste: ${nxt.map(x=>`<a data-id="${x.id}">${bibOf(x)} ${esc(x.name)} (${esc(x.land||'')})</a>`).join('')||'–'}</div>
    </div>
-  </div>`;
+  </div>`+impbar();
   return html;
 }
 function cupStripLabel(C){ return C.last?`etter ${esc(C.last.place)} ${DSHORT[C.last.disc]||C.last.disc} ${C.last.date.slice(8)}.${C.last.date.slice(5,7)}${C.pre?' (inkl. foreløpig PDF-resultat)':''}`:'ingen renn ennå'; }
@@ -1112,6 +1117,9 @@ function render(){
     ont.onchange=()=>{ if(ont.value===committed) return; const h=getHist(a); h.push(committed); localStorage.setItem(histKey(a),JSON.stringify(h.slice(-20))); committed=ont.value;
       const el=document.getElementById('ohist'); if(el){ const n=Math.min(h.length,20); el.innerHTML=`<a id="oundo" style="cursor:pointer;text-decoration:underline">↩ Angre siste endring</a> (${n} tidligere versjon${n>1?'er':''})`; } }; }
   const l=document.querySelector('.list .it.on'); if(l) l.scrollIntoView({block:'center'});
+  const isig=IMP&&IMP.open?[IMP.fileName,!!IMP.res,!!IMP.rr].join('|'):'';   // import-panelet ligger nederst: rull dit når det åpnes eller får ny fil
+  if(isig&&isig!==render._isig){ const ib=document.getElementById('impbox'); if(ib) ib.scrollIntoView({block:'start'}); }
+  render._isig=isig;
   document.querySelectorAll('.spk-scroll').forEach(e=>{ e.scrollLeft=e.scrollWidth; });   // formkurven starter ved de nyeste rennene
 }
 function step(d){
