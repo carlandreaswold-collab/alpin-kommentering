@@ -242,7 +242,7 @@ function parseResults(text){
     if((m=l.match(/^Run (\d) (.+?) Snow: (\w+) Temperature - Start: (-?[\d.]+)°C.*Finish: (-?[\d.]+)°C/))) R.cond[m[1]]={sky:m[2],snow:m[3],ts:+m[4],tf:+m[5]};
     if(!sec) continue;
     // --- deloverskrifter ---
-    if((m=l.match(/^DID NOT FINISH RUN (\d): (\d+) competitor/i))){ sub='dnf'+m[1]; R.heads[sec]['dnf'+m[1]]=+m[2]; continue; }
+    if((m=l.match(/^DID NOT FINISH(?: RUN (\d))?: (\d+) competitor/i))){ const k='dnf'+(m[1]||'1'); sub=k; R.heads[sec][k]=+m[2]; continue; }   // fartsrenn har ingen «RUN n»: ett løp = omgang 1
     if((m=l.match(/^DID NOT QUALIFY(?: FOR RUN 2)?: (\d+) competitor/i))){ sub='dnq'; R.heads[sec].dnq=+m[1]; continue; }
     if((m=l.match(/^DID NOT START(?: RUN \d)?: (\d+) competitor/i))){ sub='dns'; R.heads[sec].dns=+m[1]; continue; }
     if((m=l.match(/^DISQUALIFIED(?: RUN \d)?: (\d+) competitor/i))){ sub='dsq'; R.heads[sec].dsq=+m[1]; continue; }
@@ -272,7 +272,6 @@ function checkResults(R){
   if(R.bad.length) err.push(`${R.bad.length} linjer så ut som resultatlinjer, men kunne ikke leses: ${R.bad.slice(0,3).join(' | ')}`);
   if(!F.list.length) return {err,warn,ok};
   if(!two && I.disc && (I.disc==='SL'||I.disc==='GS')) err.push('Fant ikke omgangstider for et teknisk renn. Formatet er ikke gjenkjent.');
-  if(!two) warn.push('Én omgang (fartsrenn): dette formatet er ikke testet mot en ekte FIS-PDF ennå. Kontrollene under gjelder likevel.');
   // plasser 1..N (like tider kan gi delt plass)
   let bad=null; F.list.forEach((x,i)=>{ if(bad===null && !(x.rank===i+1 || (i>0 && x.rank===F.list[i-1].rank))) bad=`plass ${x.rank} på rad ${i+1}`; });
   if(bad) err.push('Plassene er ikke sammenhengende 1…N ('+bad+').'); else ok.push(`${F.list.length} plasseringer 1…${F.list.length} sammenhengende`);
@@ -319,7 +318,7 @@ function resultRows(R, M){   // → [fid, plass|status, sluttid, omg1, omg2] som
     if(!fid){ if(!x.code){ skipped.push(x.raw); return; } fid='G'+x.code; if(!newG.some(g=>g.fid===fid)) newG.push({fid,id:'G:'+(R.info.sex||S.sex)+':'+x.code,sex:R.info.sex||S.sex,name:prettyName(x.raw),land:x.land,alder:2026-x.year}); }
     rows.push(full?[fid,v,x.t,x.r1,x.r2]:[fid,v]); };
   F.list.forEach(x=>add(x,x.rank,true));
-  F.dnf2.forEach(x=>add(x,'DNF2')); F.dnq.forEach(x=>add(x,'DNQ')); F.dnf1.forEach(x=>add(x,'DNF1')); F.dns.forEach(x=>add(x,'DNS')); F.dsq.forEach(x=>add(x,'DQ'));
+  F.dnf2.forEach(x=>add(x,'DNF2')); F.dnq.forEach(x=>add(x,'DNQ')); const ETT=!(R.s.run1.list.length>0||F.list.some(x=>x.r1!=null)); F.dnf1.forEach(x=>add(x,ETT?'DNF':'DNF1'));   // fartsrenn: én omgang, FIS skriver «DNF» F.dns.forEach(x=>add(x,'DNS')); F.dsq.forEach(x=>add(x,'DQ'));
   if(!(F.list[0]&&F.list[0].r1!=null)) rows.forEach(r=>{ if(r.length>2){ r.length=3; } });
   // plass etter 1. omgang fra PDF-ens omgang 1-liste (alle som fullførte omg 1); utøvere som falt ut i omg 1 har ingen
   const p1={}; for(const x of ((R.s.run1&&R.s.run1.list)||[])){ const mm=byKey.get(x.bib+'|'+x.code); const a=mm&&mm.a; const fid=(a&&a.fid)||(x.code?'G'+x.code:null); if(fid&&x.rank) p1[fid]=x.rank; }
@@ -425,14 +424,15 @@ if(D.wc) D.wc.races.forEach(r=>r.res.forEach(([fid,v,t,r1,r2])=>(wcBy[fid]=wcBy[
 const PTS=[100,80,60,50,45,40,36,32,29,26,24,22,20,18,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1];
 const CUPS={ALL:'Sammenlagt',SL:'Slalåm',GS:'Storslalåm',SG:'Super-G',DH:'Utfor'};
 let cupCache={};
-function cupCalc(sex,season,extra){
-  const key=sex+'|'+season; if(!extra && cupCache[key]) return cupCache[key];
+function cupCalc(sex,season,extra,till){   // till: bare renn til og med denne datoen (for å sammenligne med en eldre PDF)
+  const key=sex+'|'+season; if(!extra && !till && cupCache[key]) return cupCache[key];
   const T={}; for(const c of Object.keys(CUPS)) T[c]=new Map();
   const add=(c,fid,pts,win,race)=>{ const o=T[c].get(fid)||{fid,pts:0,w:0,n:0}; o.pts+=pts; if(win) o.w++; o.n++; T[c].set(fid,o); };
   let cepar=false, last=null, pre=false;
   const races=[...((D.wc&&D.wc.races)||[]),...(extra||[])];
   for(const r of races){
     if(r.sex!==sex||r.season!==season) continue;
+    if(till && r.date>till) continue;
     if(r.disc==='CE'||r.disc==='PAR'){ cepar=true; continue; }
     let any=false;
     for(const [fid,v] of r.res){ if(num(v)&&v>=1&&v<=30){ any=true; add('ALL',fid,PTS[v-1],v===1); if(T[r.disc]) add(r.disc,fid,PTS[v-1],v===1); } }
@@ -444,7 +444,7 @@ function cupCalc(sex,season,extra){
     rows.forEach((o,i)=>{ o.rank=i&&rows[i-1].pts===o.pts?rows[i-1].rank:i+1; });
     out.T[c]={rows,by:new Map(rows.map(o=>[o.fid,o]))};
   }
-  if(!extra) cupCache[key]=out;
+  if(!extra && !till) cupCache[key]=out;
   return out;
 }
 // Stillingen i PDF-pakken: «OVERALL FIS WORLD CUP STANDINGS» → {ALL:{kode:[plass,poeng]}, SL:…}
@@ -467,7 +467,7 @@ function parsePdfCup(text){
 function cupVsPdf(text, info, rows, M, race){   // → {ok:[], warn:[]}: regnet stilling mot PDF-ens stilling, for utøvere som kjørte rennet
   const P=parsePdfCup(text), ok=[], warn=[]; if(!P.ALL) return {ok,warn:['Fant ikke cupstillingen i PDF-en, så den er ikke kontrollert.']};
   const code2fid=new Map(); for(const x of M) if(x.a&&x.a.fid) code2fid.set(x.code,x.a.fid); else if(x.code) code2fid.set(x.code,'G'+x.code);
-  const season=seasonOf(info.date), C=cupCalc(info.sex,season,race?[race]:[]), bad=[]; let n=0;
+  const season=seasonOf(info.date), C=cupCalc(info.sex,season,race?[race]:[],info.date), bad=[]; let n=0;
   for(const [cup,tab] of Object.entries(P)) for(const [code,[rk,pts]] of Object.entries(tab)){
     const fid=code2fid.get(code); if(!fid||!C.T[cup]) continue; n++;
     const o=C.T[cup].by.get(fid);
