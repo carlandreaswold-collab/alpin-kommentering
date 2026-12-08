@@ -277,7 +277,7 @@ function sheetHtml(sh){
    +`<div class="note">Arkfil: ${E(sh.file||'(ukjent)')} · ${sh.kind==='lagret'?'lagt inn av deg'+(sh.saved?' '+E(sh.saved.slice(0,16).replace('T',' ')):''):'fulgte med mappen'} · «Generated» i arket (${E(sh.generated||'?')}) er nedlastingstidspunktet, ikke datagrunnlaget. Datagrunnlaget er fra før ${E(datoNo(sh.race.evstart))}.${sh.kind==='lagret'?` <button data-fdel="${E(rid)}">Fjern dette arket</button>`:''}</div>`;
 }
 function vinkHtml(R){
-  const V=[...(N.vink['race:'+R.id]||[]),...(N.vink['event:'+R.event]||[])]; if(!V.length) return '';
+  const V=[...(N.vink['race:'+R.id]||[]),...(N.vink['event:'+R.event]||[])].filter(v=>!v.disc||v.disc===R.disc); if(!V.length) return '';
   return `<div class="card"><h3 style="margin:0 0 6px">Vinklinger og poeng (forslag)</h3><p class="note">Skrevet av Claude ut fra det som ligger i basen og Alpin Monitor. Tall er regnet fra basen 8.12.2026 (ikke uavhengig kontrollert mot FIS); merket viser kilden. Sjekk og vurder selv hva som passer.</p>
     <ul class="fvk">${V.map((v,i)=>{ const k=R.id+'|vink|'+(v.id||i); const star=!!STAR[k]; return `<li class="${star?'star':''}"><span class="ftag ${E(v.tag||'')}">${E(v.tag||'Poeng')}</span> ${E(v.tekst)} <small class="note">[${E(v.kilde||'')}]</small> <span class="fact"><button data-fcopy="${E(k)}">kopier</button> <button data-fstar="${E(k)}">${star?'★ bruker':'☆ bruker'}</button></span></li>`; }).join('')}</ul></div>`;
 }
@@ -330,7 +330,7 @@ function html(){
 }
 
 /* ---------- Hendelser (delegert på #app; index.html håndterer data-id for navnelenker) ---------- */
-function findPoint(k){ const [rid,sec,n]=k.split('|'); const sh=allSheets()[rid]; if(sec==='vink'){ const V=[...(N.vink['race:'+rid]||[]),...(N.vink['event:'+(kalBy[rid]||{}).event]||[])]; const v=V.find((x,i)=>String(x.id||i)===n); return v&&v.tekst; }
+function findPoint(k){ const [rid,sec,n]=k.split('|'); const sh=allSheets()[rid]; if(sec==='vink'){ const V=[...(N.vink['race:'+rid]||[]),...(N.vink['event:'+(kalBy[rid]||{}).event]||[])].filter(v=>!v.disc||v.disc===(kalBy[rid]||{}).disc); const v=V.find((x,i)=>String(x.id||i)===n); return v&&v.tekst; }
   if(!sh) return ''; const s=sh.sections.find(x=>x.name===sec); const p=s&&s.points.find(x=>String(x.n)===n); return p?p.t:''; }
 function install(){
   const app=document.getElementById('app'); if(!app||install.done) return; install.done=true; S.fsRace=null;   // åpner alltid på rennet som venter
