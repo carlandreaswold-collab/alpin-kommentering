@@ -236,7 +236,9 @@ function checkSheet(sh){
 const lbl=r=>`${DN[r.disc]} ${r.place} ${kortDato(r.date)}${r.date.slice(0,4)}`;
 function podText(r){ return podiumOf(r).map((a,i)=>(i+1)+'. '+(a?`<a class="mnm" data-id="${E(a.id)}">${E(a.name)}</a> <small>${E(a.land||'')}</small>`:'?')).join(' · '); }
 function facts(R){
-  const out=[], all=wcRaces(), ssn='26/27', prev='25/26', cup=(sx,s)=>cupCalc(sx,s);
+  const ssn=seasonOf(R.date), prev=(([a,b])=>String(+a-1).padStart(2,'0')+'/'+String(+b-1).padStart(2,'0'))(ssn.split('/'));
+  const dd=new Date(R.date+'T12:00:00'); dd.setDate(dd.getDate()-1); const prevDay=ymd(dd);   // faktaene regnes som de sto dagen før rennet
+  const out=[], all=wcRaces(), cup=(sx,s)=>s===ssn?cupCalc(sx,s,null,prevDay):cupCalc(sx,s);
   const ev=KAL.filter(r=>r.event===R.event&&!r.avlyst).sort((a,b)=>a.date.localeCompare(b.date)||a.codex.localeCompare(b.codex));
   out.push(['Program',ev.map(r=>`${r.id===R.id?'<b>':''}${UKEDAG[new Date(r.date+'T12:00:00').getDay()].slice(0,3)}. ${+r.date.slice(8)}.${+r.date.slice(5,7)}. ${SEXN[r.sex].toLowerCase()} ${DN[r.disc]}${r.id===R.id?'</b>':''}`).join(' · ')+' (FIS-kalenderen)']);
   const gone=all.filter(x=>x.sex===R.sex&&x.disc===R.disc&&x.season===ssn&&x.date<R.date);
@@ -292,19 +294,30 @@ function css(){ if(document.getElementById('fscss')) return; const s=document.cr
 .fs textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
 .fs details{margin:8px 0}.fs summary{cursor:pointer;padding:4px 0}`; document.head.appendChild(s); }
 
+const ymdMinus=iso=>{ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()-1); return ymd(d); };
+function resultHtml(R){ const r=wcRaces().find(x=>String(x.id)===String(R.id)); if(!r) return '';
+  return `<div class="grid" style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="k">Slik gikk det</div><div>${podText(r)} · <a data-goto="${E(r.id)}" style="cursor:pointer;text-decoration:underline">hele resultatlisten</a></div></div>`; }
+function selector(R,next,sheets){   // rullgardin: velg et annet renn og se hva som sto da (ark, notater og vinklinger ligger igjen per renn)
+  const notes=id=>!!localStorage.getItem('alpinForsideNote:'+id);
+  const opt=r=>`<option value="${E(r.id)}" ${R&&r.id===R.id?'selected':''}>${E(kortDato(r.date))} ${E(SEXN[r.sex])} ${E(DN[r.disc])} ${E(r.place)}${next&&r.id===next.id?' ◀ neste':''}${sheets[r.id]?' · ark':''}${notes(r.id)?' · notat':''}</option>`;
+  const live=KAL.filter(r=>!r.avlyst).sort((a,b)=>a.date.localeCompare(b.date)||a.codex.localeCompare(b.codex));
+  const kom=live.filter(r=>!hasRes(r)), kj=live.filter(r=>hasRes(r)).reverse();
+  return `<div class="card" style="padding:8px 14px"><label><b>Velg renn:</b> <select id="fsel" style="background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:inherit;max-width:100%">${kom.length?`<optgroup label="Kommende">${kom.map(opt).join('')}</optgroup>`:''}${kj.length?`<optgroup label="Kjørt (nyeste først)">${kj.map(opt).join('')}</optgroup>`:''}</select></label> <span class="note">Her ligger alle rennene i kalenderen. Ark du har limt inn, notater og stjerner huskes per renn.</span></div>`; }
 function html(){
   css();
   if(!KAL.length) return '<div class="card">Ingen kalender (neste.js mangler). Kjør <code>python3 -I bygg/neste.py</code>.</div>';
-  const W=waiting(), R=W[0];
-  const sheets=allSheets();
-  let h='<div class="fs">';
+  const Wn=waiting(), sheets=allSheets();
+  const sel=S.fsRace&&kalBy[S.fsRace]?kalBy[S.fsRace]:null, R=sel||Wn[0], isNext=!sel||(Wn[0]&&sel.id===Wn[0].id);
+  const W=R?KAL.filter(r=>!r.avlyst&&(r.date>R.date||(r.date===R.date&&r.codex>R.codex))).sort((a,b)=>a.date.localeCompare(b.date)||a.codex.localeCompare(b.codex)):[];
+  let h='<div class="fs">'+selector(R,Wn[0],sheets);
   if(!R) h+='<div class="card"><h2>Ingen kommende renn i kalenderen</h2><p class="note">Alt i kalenderen er kjørt eller avlyst. Legg inn ny kalender (bygg/neste.py) etter at FIS-sidene er hentet på nytt.</p></div>';
   else{
     const sh=sheets[R.id];
     h+=`<div class="card"><div class="hdr"><h2>${SEXN[R.sex]} · ${DN[R.disc][0].toUpperCase()+DN[R.disc].slice(1)} · ${E(R.place)} (${E(R.nat)})</h2><span class="when">${E(datoNo(R.date,true))}${R.time?', start kl. '+E(R.time)+' lokal tid':''}</span></div>
-      <p class="note">Rennet som venter nå (første ikke-avlyste renn i FIS-kalenderen uten resultater i basen). Fakta under er regnet fra basen, ikke fra arket.</p>
+      ${isNext?'<p class="note">Rennet som venter nå (første ikke-avlyste renn i FIS-kalenderen uten resultater i basen). Fakta under er regnet fra basen, ikke fra arket.</p>':`<p class="note"><b>Du ser ${hasRes(R)?'et renn som er kjørt':'et kommende renn'}, ikke rennet som venter nå.</b> Fakta er regnet slik de sto dagen før rennet (resultater til og med ${E(datoNo(ymdMinus(R.date)))}). <button data-fnext="1">◀ Tilbake til rennet som venter</button></p>`}
       <div class="grid">${facts(R).map(([k,v])=>`<div class="k">${E(k)}</div><div>${v}</div>`).join('')}</div>
-      ${W.length>1?`<p class="note" style="margin-top:10px">Deretter: ${W.slice(1,5).map(r=>`${datoNo(r.date)} ${SEXN[r.sex].toLowerCase()} ${DN[r.disc]} ${E(r.place)}`).join(' · ')}</p>`:''}</div>`;
+      ${hasRes(R)?resultHtml(R):''}
+      ${W.length>0?`<p class="note" style="margin-top:10px">Deretter: ${W.slice(0,4).map(r=>`${datoNo(r.date)} ${SEXN[r.sex].toLowerCase()} ${DN[r.disc]} ${E(r.place)}`).join(' · ')}</p>`:''}</div>`;
     h+=vinkHtml(R);
     h+=`<div class="card"><h3 style="margin:0 0 6px">FIS-arket (Media Stats) for dette rennet</h3>${sh?sheetHtml(sh):`<div class="fdrop"><b>Ingen analyse-ark er lagt inn for dette rennet.</b><br>Lim inn filen (Ctrl+V) eller dra PDF-en hit. Filnavnet er vanligvis <code>2027AL${E(R.codex)}MSTAT.pdf</code>.<br><button data-fpick="1">velg fil</button></div>`}
       <div class="fdrop" style="margin-top:12px"><small>Nytt ark for et annet renn? Dra eller lim inn her: arket kobles til riktig renn, og de gamle ligger igjen under.</small> <button data-fpick="1">velg fil</button><input type="file" id="ffile" accept="application/pdf,.pdf" multiple hidden></div></div>`;
@@ -320,15 +333,17 @@ function html(){
 function findPoint(k){ const [rid,sec,n]=k.split('|'); const sh=allSheets()[rid]; if(sec==='vink'){ const V=[...(N.vink['race:'+rid]||[]),...(N.vink['event:'+(kalBy[rid]||{}).event]||[])]; const v=V.find((x,i)=>String(x.id||i)===n); return v&&v.tekst; }
   if(!sh) return ''; const s=sh.sections.find(x=>x.name===sec); const p=s&&s.points.find(x=>String(x.n)===n); return p?p.t:''; }
 function install(){
-  const app=document.getElementById('app'); if(!app||install.done) return; install.done=true;
+  const app=document.getElementById('app'); if(!app||install.done) return; install.done=true; S.fsRace=null;   // åpner alltid på rennet som venter
   app.addEventListener('click',async e=>{
     const t=e.target;
     const cp=t.closest&&t.closest('[data-fcopy]'); if(cp){ const tx=findPoint(cp.dataset.fcopy); try{ await navigator.clipboard.writeText(tx); cp.textContent='kopiert'; }catch(_){ const ta=document.createElement('textarea'); ta.value=tx; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); cp.textContent='kopiert'; } return; }
     const st=t.closest&&t.closest('[data-fstar]'); if(st){ const k=st.dataset.fstar; if(STAR[k]) delete STAR[k]; else STAR[k]=1; saveStar(); render(); return; }
     const fd=t.closest&&t.closest('[data-fdel]'); if(fd){ if(confirm('Fjerne dette arket fra denne nettleseren?')){ delete USER[fd.dataset.fdel]; saveUser(); _sheets=null; render(); } return; }
+    if(t.closest&&t.closest('[data-fnext]')){ S.fsRace=null; render(); window.scrollTo(0,0); return; }
     if(t.closest&&t.closest('[data-fpick]')){ const i=document.getElementById('ffile'); if(i) i.click(); return; }
   });
-  app.addEventListener('change',async e=>{ if(e.target.id==='ffile'){ const fs=[...e.target.files]; if(fs.length) await handle(fs); } });
+  app.addEventListener('change',async e=>{ if(e.target.id==='fsel'){ const nx=waiting()[0]; S.fsRace=(nx&&e.target.value===nx.id)?null:e.target.value; render(); window.scrollTo(0,0); return; }
+    if(e.target.id==='ffile'){ const fs=[...e.target.files]; if(fs.length) await handle(fs); } });
   app.addEventListener('input',e=>{ if(e.target.id==='fnote') localStorage.setItem('alpinForsideNote:'+e.target.dataset.rid,e.target.value); });
 }
 async function handle(files){   // returnerer filene som ikke var statistikk-ark
