@@ -124,6 +124,8 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--panel2)}
 </header>
 <main id="app"></main>
 <script src="data.js?v=20261207120511"></script>
+<script src="neste.js?v=1"></script>
+<script src="forside.js?v=1"></script>
 <script>
 const D = window.ALPIN_DATA;
 /* Resultater lest fra FIS-PDF (foreløpige, lagret i nettleseren). Legges inn blant rennene, men aldri oppå et renn som FIS-dataene allerede har. */
@@ -390,8 +392,9 @@ function seg(el, opts, cur, fn){
 function chrome(){
   seg(sSex, SEX, S.sex, k=>{S.sex=k;S.id=null;S.rid=null;render()});
   seg(sDisc, DISC, S.disc, k=>{S.disc=k;S.id=null;S.rid=null;render()});
-  seg(sTab, {kort:'Startkort', arkiv:'Resultater', cup:'Cupstilling', medalje:'OL / VM', nytt:'Sesongstart'}, S.tab, k=>{S.tab=k;render()});
-  sDisc.style.display = (S.tab==='medalje'||S.tab==='nytt'||S.tab==='cup') ? 'none' : '';
+  seg(sTab, {forside:'Forside',kort:'Startkort', arkiv:'Resultater', cup:'Cupstilling', medalje:'OL / VM', nytt:'Sesongstart'}, S.tab, k=>{S.tab=k;render()});
+  sDisc.style.display = (S.tab==='medalje'||S.tab==='nytt'||S.tab==='cup'||S.tab==='forside') ? 'none' : '';
+  sSex.style.display = S.tab==='forside' ? 'none' : '';
   dl.innerHTML = D.athletes.filter(a=>a.sex===S.sex).map(a=>`<option value="${esc(a.name)}">`).join('');
 }
 
@@ -862,6 +865,7 @@ async function imagesToText(files){
 }
 const isImageFile=f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name||'');
 async function importFiles(files){
+  if(window.Forside){ files=await Forside.handle(files); if(!files.length) return; }   // statistikk-ark (Media Stats) går til forsiden
   S.tab='kort'; IMP={open:true,text:'',busy:true,queue:[]}; render();
   try{
     const items=[];
@@ -1111,7 +1115,7 @@ function nytt(){
 }
 function render(){
   chrome(); save();
-  app.innerHTML = S.tab==='kort'?kort():S.tab==='arkiv'?arkiv():S.tab==='cup'?cupTab():S.tab==='nytt'?nytt():medalje();
+  app.innerHTML = S.tab==='forside'&&window.Forside?Forside.html():S.tab==='kort'?kort():S.tab==='arkiv'?arkiv():S.tab==='cup'?cupTab():S.tab==='nytt'?nytt():medalje();
   if(S.tab==='arkiv'){ const ss=[...new Set(((D.wc&&D.wc.races)||[]).map(r=>r.season))].sort().reverse(); seg(document.getElementById('sSeason'),Object.fromEntries(ss.map(x=>[x,'Sesong '+x])),S.season,k=>{S.season=k;S.rid=null;render()}); }
   if(S.tab==='cup') seg(document.getElementById('sCup'),CUPS,S.cup||'ALL',k=>{S.cup=k;S.showAllCup=false;render()});
   const ont=document.getElementById('ont'); if(ont){ const a=byId[S.id]; let committed=ont.value;
@@ -1224,6 +1228,7 @@ document.getElementById('fis').addEventListener('change',e=>{
   if(e.target.id==='fauto'||e.target.id==='fmin') apiPost('/api/auto',{on:document.getElementById('fauto').checked,min:+document.getElementById('fmin').value});
 });
 apiGet();
+if(window.Forside){ Forside.install(); S.tab='forside'; }   // åpner på forsiden
 render();
 </script>
 </body>
