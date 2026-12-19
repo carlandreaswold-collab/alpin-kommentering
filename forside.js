@@ -319,6 +319,7 @@ function html(){
       ${hasRes(R)?resultHtml(R):''}
       ${W.length>0?`<p class="note" style="margin-top:10px">Deretter: ${W.slice(0,4).map(r=>`${datoNo(r.date)} ${SEXN[r.sex].toLowerCase()} ${DN[r.disc]} ${E(r.place)}`).join(' · ')}</p>`:''}</div>`;
     h+=vinkHtml(R);
+    if(window.WA) h+=WA.forsideBox(R);   // lokale meldinger fra kommentator-gruppene (om stedet/nasjoner)
     h+=`<div class="card"><h3 style="margin:0 0 6px">FIS-arket (Media Stats) for dette rennet</h3>${sh?sheetHtml(sh):`<div class="fdrop"><b>Ingen analyse-ark er lagt inn for dette rennet.</b><br>Lim inn filen (Ctrl+V) eller dra PDF-en hit. Filnavnet er vanligvis <code>2027AL${E(R.codex)}MSTAT.pdf</code>.<br><button data-fpick="1">velg fil</button></div>`}
       <div class="fdrop" style="margin-top:12px"><small>Nytt ark for et annet renn? Dra eller lim inn her: arket kobles til riktig renn, og de gamle ligger igjen under.</small> <button data-fpick="1">velg fil</button><input type="file" id="ffile" accept="application/pdf,.pdf" multiple hidden></div></div>`;
     h+=`<div class="card"><h3 style="margin:0 0 6px">Mine notater til dette rennet</h3><textarea id="fnote" data-rid="${E(R.id)}" placeholder="Egne poeng, hva du vil få med…">${E(localStorage.getItem('alpinForsideNote:'+R.id)||'')}</textarea></div>`;

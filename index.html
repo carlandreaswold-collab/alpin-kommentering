@@ -123,9 +123,10 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--panel2)}
   <datalist id="dl"></datalist>
 </header>
 <main id="app"></main>
-<script src="data.js?v=20261207120511"></script>
+<script src="data.js?v=20261219134303"></script>
 <script src="neste.js?v=1"></script>
 <script src="forside.js?v=1"></script>
+<script src="whatsapp.js?v=1"></script>   <!-- lokal «Fra kommentatorene»; kopieres ikke ved publisering -->
 <script>
 const D = window.ALPIN_DATA;
 /* Resultater lest fra FIS-PDF (foreløpige, lagret i nettleseren). Legges inn blant rennene, men aldri oppå et renn som FIS-dataene allerede har. */
@@ -392,9 +393,9 @@ function seg(el, opts, cur, fn){
 function chrome(){
   seg(sSex, SEX, S.sex, k=>{S.sex=k;S.id=null;S.rid=null;render()});
   seg(sDisc, DISC, S.disc, k=>{S.disc=k;S.id=null;S.rid=null;render()});
-  seg(sTab, {forside:'Forside',kort:'Startkort', arkiv:'Resultater', cup:'Cupstilling', medalje:'OL / VM', nytt:'Sesongstart'}, S.tab, k=>{S.tab=k;render()});
-  sDisc.style.display = (S.tab==='medalje'||S.tab==='nytt'||S.tab==='cup'||S.tab==='forside') ? 'none' : '';
-  sSex.style.display = S.tab==='forside' ? 'none' : '';
+  seg(sTab, {forside:'Forside',kort:'Startkort', arkiv:'Resultater', cup:'Cupstilling', medalje:'OL / VM', nytt:'Sesongstart', ...(window.WA?{wa:'Kommentatorene'}:{})}, S.tab, k=>{S.tab=k;render()});
+  sDisc.style.display = (S.tab==='medalje'||S.tab==='nytt'||S.tab==='cup'||S.tab==='forside'||S.tab==='wa') ? 'none' : '';
+  sSex.style.display = (S.tab==='forside'||S.tab==='wa') ? 'none' : '';
   dl.innerHTML = D.athletes.filter(a=>a.sex===S.sex).map(a=>`<option value="${esc(a.name)}">`).join('');
 }
 
@@ -660,7 +661,7 @@ function buildListEntries(m,sex){
 
 /* ---------- Sikkerhetskopi (lister, valg av liste og notater) ---------- */
 function backupData(){
-  const notes={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('alpinNote:')||k.startsWith('alpinNoteOld:')||k.startsWith('alpinNoteHist:')) notes[k]=localStorage.getItem(k); }
+  const notes={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith('alpinNote:')||k.startsWith('alpinNoteOld:')||k.startsWith('alpinNoteHist:')||k==='alpinWhatsapp'||k==='alpinWhatsappBio') notes[k]=localStorage.getItem(k); }
   return {format:'alpin-kommentering-sikkerhetskopi', v:2, lagret:new Date().toISOString(), lists:LISTS, src:S.src||{}, notes, results:PRES, guests:GUESTS};
 }
 function applyBackup(b){   // slår sammen; notater du har skrevet siden beholdes
@@ -1011,10 +1012,12 @@ function kort(){
       </div>
       <div class="box"><h3>Om utøveren</h3>
         ${a.info[S.disc]?`<p>${esc(a.info[S.disc])}</p>`:'<div class="note">Ingen info i arket.</div>'}
+        ${window.WA?WA.bioHtml(a):''}
       </div>
       ${faktaBox(a)}
       <div class="box wide"><h3>Formkurve (${DISC[S.disc]})</h3>${spark(a)}</div>
       <div class="box wide siste"><h3>Siste ${SISTE_N} renn i ${NOW} (alle disipliner)</h3>${sisteRenn(a)}</div>
+      ${window.WA?WA.kortBox(a):''}
       <div class="box wide"><h3>Pallplasser og statistikk</h3>${stats(a)}</div>
       <div class="box wide"><h3>${DISC[S.disc]} · sesongen ${NOW}</h3>${chips(NOW)}<div class="disc">${DISC[S.disc]} · sist sesong ${PREV}</div>${chips(PREV)}</div>
     </div>
@@ -1115,9 +1118,10 @@ function nytt(){
 }
 function render(){
   chrome(); save();
-  app.innerHTML = S.tab==='forside'&&window.Forside?Forside.html():S.tab==='kort'?kort():S.tab==='arkiv'?arkiv():S.tab==='cup'?cupTab():S.tab==='nytt'?nytt():medalje();
+  app.innerHTML = S.tab==='wa'&&window.WA?WA.html():S.tab==='forside'&&window.Forside?Forside.html():S.tab==='kort'?kort():S.tab==='arkiv'?arkiv():S.tab==='cup'?cupTab():S.tab==='nytt'?nytt():medalje();
   if(S.tab==='arkiv'){ const ss=[...new Set(((D.wc&&D.wc.races)||[]).map(r=>r.season))].sort().reverse(); seg(document.getElementById('sSeason'),Object.fromEntries(ss.map(x=>[x,'Sesong '+x])),S.season,k=>{S.season=k;S.rid=null;render()}); }
   if(S.tab==='cup') seg(document.getElementById('sCup'),CUPS,S.cup||'ALL',k=>{S.cup=k;S.showAllCup=false;render()});
+  if(S.tab==='wa'&&window.WA) WA.bind(app);
   const ont=document.getElementById('ont'); if(ont){ const a=byId[S.id]; let committed=ont.value;
     ont.oninput=()=>localStorage.setItem(oldNoteKey(a),ont.value);
     ont.onchange=()=>{ if(ont.value===committed) return; const h=getHist(a); h.push(committed); localStorage.setItem(histKey(a),JSON.stringify(h.slice(-20))); committed=ont.value;
