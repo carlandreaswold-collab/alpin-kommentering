@@ -223,7 +223,7 @@ function baseLine(sh,ment){   // hva basen (2009/10→) sier om de nevnte utøve
   for(const m of ment){ if(!m.a||!m.a.fid||seen.has(m.a.id)||out.length>=3) continue; seen.add(m.a.id);
     const rs=(wcBy[m.a.fid]||[]).filter(x=>x.disc===sh.race.disc&&x.date<sh.race.date&&!x.prelim); if(!rs.length) continue;
     const w=rs.filter(x=>x.v===1).length, p=rs.filter(x=>typeof x.v==='number'&&x.v<=3).length;
-    out.push(`${m.a.name}: ${w} seire, ${p} pall, ${rs.length} start i ${DN[sh.race.disc]}`); }
+    out.push(`${m.a.name}: ${w} seire, ${p} pall, ${rs.filter(x=>x.v!=='DNS').length} start (uten DNS) i ${DN[sh.race.disc]}`); }
   return out.length?'Basen (2009/10→, før dette rennet): '+out.join(' · '):''; }
 function checkSheet(sh){
   const res={}; let ok=0,bad=0,old=0,none=0;
