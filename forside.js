@@ -53,7 +53,7 @@ async function pdfText(buf, firstOnly){
 const isMstat=t=>/MEDIA STATS/.test(t)&&/Stat Sheet/i.test(t);
 
 /* ---------- Tolk arket: seksjoner og nummererte poeng ---------- */
-const SECHEAD=/^(Last Season \(\d{4}\/\d{2}\) Key Stats|Potential Milestones|Others to Watch|Around the Nations|Notable Starts|[\p{Lu}][\p{L}'’.\- ]{1,40} [Ss]tats)$/u;
+const SECHEAD=/^(Last Season \(\d{4}\/\d{2}\) Key Stats|Potential Milestones|Others to Watch|Around the Nations|Notable [Ss]tarts|[\p{Lu}][\p{L}'’.\- ()]{1,50} [Ss]tats)$/u;
 const SECNO={'Last Season':'Forrige sesong','Potential Milestones':'Mulige milepæler','Others to Watch':'Andre å følge med på','Around the Nations':'Nasjonene','Notable Starts':'Merkverdige start'};
 function parseMstat(text,file){
   const raw=text.replace(/\r/g,'').split('\n').map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
@@ -63,8 +63,8 @@ function parseMstat(text,file){
   const pl=lines.map(l=>l.match(/^(.+?) \((\w{3})\) · (.+)$/)).find(Boolean);
   const ti=lines.findIndex(l=>/^Audi FIS Alpine Skiing World Cup/.test(l));
   let title='', start=lines.length;
-  if(ti>=0) for(let i=ti;i<lines.length;i++){ title+=(title?' ':'')+lines[i]; if(/Stat Sheet/i.test(lines[i])){ start=i+1; break; } }
-  title=title.replace(/\s*Stat Sheet\s*$/i,'');
+  if(ti>=0) for(let i=ti;i<lines.length;i++){ title+=(title?' ':'')+lines[i]; if(/Stat\s+Sheet/i.test(title)){ start=i+1; break; } }
+  title=title.replace(/\s*Stat\s+Sheet\s*$/i,'');
   const dm=title.match(/(Super G|Downhill|Giant Slalom|Slalom|Alpine Combined|Combined)/);
   const sections=[]; let sec=null, pt=null, exp=1;
   for(let i=start;i<lines.length;i++){
