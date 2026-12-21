@@ -40,6 +40,7 @@ main{padding:12px;max-width:1500px;margin:auto}
 .box.nyhet{border-color:#6b5a1d}.box.nyhet h3{color:var(--gul)}
 .box.fakta{border-color:#2f6b4f}.box.fakta h3{color:#6fe3a8}.box.fakta ul{margin:6px 0 0;padding-left:18px}.box.fakta li{margin:0 0 5px}.box.fakta select{background:#0e1a3d;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:2px 4px;margin-left:6px;font:inherit;font-size:13px;text-transform:none;letter-spacing:0}.box.fakta .fs{font-size:11px;color:var(--mut,#8fa0c8);margin-top:6px}
 .box.siste{background:#2c5aa8;border-color:#7fb4ff}.box.siste h3{color:#fff}.box.siste .note{color:#d6e4ff}
+.cupscroll{overflow-x:auto}.cuptab th.pl{font-size:11px;line-height:1.15;text-align:center;padding:3px 4px;white-space:nowrap}.cuptab th.pl small{color:var(--mut,#9aa7bd)}.cuptab td.pl{text-align:center;padding:3px 5px;font-variant-numeric:tabular-nums}.cuptab td.pl.p1{background:#6b5a1d;font-weight:700}.cuptab td.pl.pod{background:#2a3d63}.cuptab td.pl.t10{color:var(--grn)}.cuptab td.pl.ut,.cuptab td.pl.none{color:#6d7a90}.cuptab td.pl.dnf{color:var(--gul);font-size:11px}
 tr.cupx td{background:#1c3a78;border-bottom:2px solid var(--acc)}tr.cx.open td{border-bottom:none}tr.cx a{color:inherit;text-decoration:underline dotted}tr.cx{cursor:pointer}tr.cx:hover td{background:var(--panel2)}.chip[data-goto]{cursor:pointer}.chip[data-goto]:hover{border-color:#fff}
 .gardin{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;cursor:grab;scrollbar-color:#9cc4ff transparent}.gardin.drar{cursor:grabbing;user-select:none}.gardin .chip{flex:none;min-width:132px;cursor:pointer}.gardin .chip:hover{border-color:#fff}.gardin .chip b{font-size:17px}.gardin .chip i{display:block;white-space:nowrap}.gardin .bak{color:var(--gul)}tr.hl td{outline:2px solid var(--gul);outline-offset:-2px}
 .box p{margin:0 0 6px;white-space:pre-wrap}
@@ -1035,24 +1036,32 @@ function kort(){
 }
 function cupStripLabel(C){ return C.last?`etter ${esc(C.last.place)} ${DSHORT[C.last.disc]||C.last.disc} ${C.last.date.slice(8)}.${C.last.date.slice(5,7)}${C.pre?' (inkl. foreløpig PDF-resultat)':''}`:'ingen renn ennå'; }
 // Rennene som ga cuppoeng for en utøver (samme regel som cupCalc), nyeste først, hvert kort åpner resultatlisten
-function cupRaces(o,a,cup){
+function cupRaces(o,a,cup,nc){
   const r=((D.wc&&D.wc.races)||[]).filter(x=>x.sex===S.sex&&x.season===NOW&&x.disc!=='CE'&&x.disc!=='PAR'&&(cup==='ALL'||x.disc===cup))
     .map(x=>{ const row=x.res.find(q=>q[0]===o.fid); return row&&num(row[1])&&row[1]>=1&&row[1]<=30 ? {x,v:row[1]} : null; }).filter(Boolean)
     .sort((p,q)=>q.x.date.localeCompare(p.x.date));
   const cls=v=>v===1?'p1':v<=3?'pod':v<=10?'t10':'';
-  return `<tr class="cupx"><td></td><td colspan="6"><div class="gardin">${r.map(({x,v})=>`<div class="chip rc ${cls(v)}" data-goto="${esc(x.id)}" data-aid="${esc(a?a.id:'')}" title="Åpne hele resultatlisten"><b>${v}. plass</b><i style="color:var(--tx)">${esc(DSHORT[x.disc]||x.disc)} · ${esc(x.place)}</i><i>${datoOrd(x.date)}${x.prelim?' · <span style="color:var(--gul)">foreløpig</span>':''}</i><i class="bak">+${PTS[v-1]} poeng</i></div>`).join('')}</div>
+  return `<tr class="cupx"><td></td><td colspan="${(nc||7)-1}"><div class="gardin">${r.map(({x,v})=>`<div class="chip rc ${cls(v)}" data-goto="${esc(x.id)}" data-aid="${esc(a?a.id:'')}" title="Åpne hele resultatlisten"><b>${v}. plass</b><i style="color:var(--tx)">${esc(DSHORT[x.disc]||x.disc)} · ${esc(x.place)}</i><i>${datoOrd(x.date)}${x.prelim?' · <span style="color:var(--gul)">foreløpig</span>':''}</i><i class="bak">+${PTS[v-1]} poeng</i></div>`).join('')}</div>
     <div class="note">${r.length} renn ga ${o.pts} poeng. Trykk et renn for resultatlisten${a?', eller navnet for utøverkortet':''}.</div></td></tr>`;
 }
 function cupTab(){
   const cup=CUPS[S.cup]?S.cup:'ALL', C=cupCalc(S.sex,NOW), t=C.T[cup], lead=t.rows[0]?t.rows[0].pts:0;
   const rows=S.showAllCup?t.rows:t.rows.slice(0,30);
+  // Plassering per renn (som FIS' stillingsark): kronologisk, én kolonne per renn med resultat
+  const RC=((D.wc&&D.wc.races)||[]).filter(x=>x.sex===S.sex&&x.season===NOW&&x.disc!=='CE'&&x.disc!=='PAR'&&(cup==='ALL'||x.disc===cup)&&x.res.some(q=>num(q[1]))).sort((p,q)=>p.date.localeCompare(q.date)||String(p.id).localeCompare(String(q.id)));
+  const RM=RC.map(x=>new Map(x.res.map(q=>[q[0],q[1]])));
+  const cell=(m,fid)=>{ if(!m.has(fid)) return '<td class="pl none">–</td>'; const v=m.get(fid);
+    if(!num(v)) return `<td class="pl dnf" title="${esc(String(v))}">${esc(String(v).replace(/^DNF\d?$/,'DNF'))}</td>`;
+    return `<td class="pl ${v===1?'p1':v<=3?'pod':v<=10?'t10':v<=30?'pts':'ut'}">${v}</td>`; };
+  const NC=7+RC.length;
+  const head=RC.map(x=>`<th class="pl" title="${esc(x.place)} ${esc(DSHORT[x.disc]||x.disc)} ${x.date.slice(8)}.${x.date.slice(5,7)}"><span>${esc(x.place.replace(/ ?\(.*$/,'').replace(/^Val d'Isere$/,"V.d'I.").replace(/^Copper Mountain.*/,'Copper').replace(/^Beaver Creek$/,'B.Creek').replace(/^Alta Badia$/,'A.Badia').replace(/^Val Gardena.*/,'Gardena').slice(0,9))}</span><br>${esc(DSHORT[x.disc]||x.disc)}<br><small>${x.date.slice(8)}.${x.date.slice(5,7)}</small></th>`).join('');
   return `<div class="card arkiv"><div class="seg" id="sCup"></div>
     <h2 style="margin:8px 0 2px">${CUPS[cup]==='Sammenlagt'?'Verdenscupen sammenlagt':'Verdenscupen i '+CUPS[cup].toLowerCase()} · ${SEX[S.sex]} · ${NOW}</h2>
-    <div class="note" style="margin:0 0 6px">Stilling ${cupStripLabel(C)}. Poeng 100-80-60-50-45-40-36-32-29-26-24-22-20-18-16-15-14-13-12-11-10-9-8-7-6-5-4-3-2-1.</div>
+    <div class="note" style="margin:0 0 6px">Stilling ${cupStripLabel(C)}. Poeng 100-80-60-50-45-40-36-32-29-26-24-22-20-18-16-15-14-13-12-11-10-9-8-7-6-5-4-3-2-1. Tallene til høyre er plassering i hvert renn (gull = seier, blå = pall, grønn = topp 10, grå = utenfor poeng; DNF/DNQ/DQ/DNS = ikke fullført, ikke videre, diskvalifisert, ikke startet; – = ikke med).</div>
     ${C.pre?'<div class="warn">⚠ Stillingen inkluderer renn lest fra PDF som ikke er kontrollert mot FIS-databasen ennå.</div>':''}
     ${C.cepar?'<div class="warn">⚠ Sesongen har city event/parallellrenn. De er ikke regnet med i poengene her: sjekk mot FIS.</div>':''}
-    ${t.rows.length?`<table><tr><th class="r">Plass</th><th>Utøver</th><th>Land</th><th class="r">Poeng</th><th class="r">Bak leder</th><th class="r">Renn med poeng</th><th class="r">Seiere</th></tr>
-    ${rows.map(o=>{ const a=fidToAth[o.fid], open=S.cupOpen===o.fid; return `<tr class="cx${a?' go':' inakt'}${a&&!a.aktiv?' inakt':''}${o.rank<=3?' p'+o.rank:''}${open?' open':''}" data-cx="${esc(o.fid)}" title="Vis rennene som ga poeng"><td class="r">${o.rank}</td><td>${open?'▾':'▸'} ${a?`<a data-id="${esc(a.id)}" title="Åpne utøverkortet">${esc(a.name)}</a>`:esc(a?a.name:'FIS '+o.fid)}</td><td>${esc(a?a.land||'':'')}</td><td class="r"><b>${o.pts}</b></td><td class="r">${o.rank===1?'':'−'+(lead-o.pts)}</td><td class="r">${o.n}</td><td class="r">${o.w||''}</td></tr>${open?cupRaces(o,a,cup):''}`; }).join('')}</table>
+    ${t.rows.length?`<div class="cupscroll"><table class="cuptab"><tr><th class="r">Plass</th><th>Utøver</th><th>Land</th><th class="r">Poeng</th><th class="r">Bak leder</th><th class="r">Renn med poeng</th><th class="r">Seiere</th>${head}</tr>
+    ${rows.map(o=>{ const a=fidToAth[o.fid], open=S.cupOpen===o.fid; return `<tr class="cx${a?' go':' inakt'}${a&&!a.aktiv?' inakt':''}${o.rank<=3?' p'+o.rank:''}${open?' open':''}" data-cx="${esc(o.fid)}" title="Vis rennene som ga poeng"><td class="r">${o.rank}</td><td>${open?'▾':'▸'} ${a?`<a data-id="${esc(a.id)}" title="Åpne utøverkortet">${esc(a.name)}</a>`:esc(a?a.name:'FIS '+o.fid)}</td><td>${esc(a?a.land||'':'')}</td><td class="r"><b>${o.pts}</b></td><td class="r">${o.rank===1?'':'−'+(lead-o.pts)}</td><td class="r">${o.n}</td><td class="r">${o.w||''}</td>${RM.map(m=>cell(m,o.fid)).join('')}</tr>${open?cupRaces(o,a,cup,NC):''}`; }).join('')}</table></div>
     ${t.rows.length>30?`<button class="more" id="cupall">${S.showAllCup?'Vis bare topp 30':'Vis alle '+t.rows.length}</button>`:''}`:'<div class="note">Ingen poeng delt ut ennå.</div>'}
     <p class="note">Regnet av resultatene i basen (de samme som pall og formkurve), kontrollert mot FIS' stilling hver gang data hentes. Delt plass ved lik poengsum. Klikk et blått navn for utøverkortet.</p></div>`;
 }
