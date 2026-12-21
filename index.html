@@ -126,6 +126,7 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--panel2)}
 <script src="data.js?v=20261221125149"></script>
 <script src="neste.js?v=1"></script>
 <script src="forside.js?v=1"></script>
+<script src="startlister.js?v=1"></script>   <!-- offisielle FIS-startlister (bygg/startliste_fis.py) -->
 <script src="whatsapp.js?v=1"></script>   <!-- lokal «Fra kommentatorene»; kopieres ikke ved publisering -->
 <script>
 const D = window.ALPIN_DATA;
@@ -153,6 +154,12 @@ const getHist = (a)=>{ try{ return JSON.parse(localStorage.getItem(histKey(a))||
    S.src['K'+'SL'] = id for aktiv liste, ellers arkets startnummer. */
 let LISTS = JSON.parse(localStorage.getItem('alpinLists')||'{}');
 const saveLists = ()=>localStorage.setItem('alpinLists', JSON.stringify(LISTS));
+/* Ferdige FIS-startlister (startlister.js): alltid riktig rekkefølge fra FIS. Vises i listevalget; blir aktiv bare hvis du ikke har en egen aktiv liste for samme disiplin. */
+for(const [k,L] of Object.entries(window.ALPIN_STARTLISTER||{})){
+  LISTS[k]=L; S.src=S.src||{};
+  const cur=S.src[L.sex+L.disc];
+  if(!cur || cur==='ark' || !LISTS[cur] || (LISTS[cur].fis && cur!==k)) S.src[L.sex+L.disc]=k;
+}
 let GUESTS = {}; try{ GUESTS = JSON.parse(localStorage.getItem('alpinGuests')||'{}'); }catch(e){}   // {FIS-kode: {id,sex,name,land,alder}}: utøvere fra PDF-er som ikke fantes i basen
 const saveGuests = ()=>localStorage.setItem('alpinGuests', JSON.stringify(GUESTS));
 function mkGuest(g){ return {id:g.id,sex:g.sex,name:g.name,land:g.land,alder:g.alder,start:{},info:{},notes:{},news:'',results:[],fid:g.fid||null,pod:null,aktiv:true,gjest:true}; }
